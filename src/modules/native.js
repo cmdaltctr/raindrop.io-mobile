@@ -3,5 +3,7 @@ import { NativeModules } from 'react-native'
 export const {
 	isTablet,
 	appVersion,
-	openFileUrl
+	longPressTimeout,
+	openFileUrl,
+	hapticLongPress
 } = NativeModules.NativeBridge

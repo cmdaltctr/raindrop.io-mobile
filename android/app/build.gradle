@@ -119,6 +119,15 @@ android {
     }
 }
 
+//gradle builds an unsigned bundle without a word, play console rejects it
+gradle.taskGraph.whenReady { graph ->
+    def signed = project.hasProperty('MYAPP_UPLOAD_STORE_FILE') ||
+        providers.gradleProperty('android.injected.signing.store.file').isPresent()
+
+    if (!signed && graph.allTasks.any { it.project == project && it.name == 'bundleRelease' })
+        throw new GradleException("Release signing is not configured: set MYAPP_UPLOAD_STORE_FILE, MYAPP_UPLOAD_STORE_PASSWORD, MYAPP_UPLOAD_KEY_ALIAS and MYAPP_UPLOAD_KEY_PASSWORD in ~/.gradle/gradle.properties")
+}
+
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")

@@ -1,26 +1,30 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import Item from './item'
 
 export default function useMeasure({ active, forwardedRef }, { keyExtractor, getItemLayout, numColumns=1, data }) {
-    const [layoutMeasures, setMeasures] = useState(()=>new Map())
-
-    //flatlist scroll offset
-    const [offset, setOffset] = useState({ x: 0, y: 0 })
-    const onScrollEnd = ({ nativeEvent: { contentOffset } })=>{
-        setOffset(contentOffset)
-    }
-
-    //reset measures
-    //buggy in rn 0.74
-    // useEffect(()=>{
-    //     setMeasures(new Map())
-    // }, [active])
-
     //use getItemLayout for measure calculation, best performance
     const fastCalc = getItemLayout && numColumns==1
     const [headerHeight, setHeaderHeight] = useState(0)
-    const onTouchStart = ()=>{
-        setHeaderHeight(forwardedRef?.current?._listRef?._headerLength || 0)
+
+    //or keep layouts of mounted cells, they turn into state only for the time of a drag
+    const layoutsRef = useRef(new Map())
+    const [layoutMeasures, setMeasures] = useState(()=>new Map())
+
+    const activeRef = useRef(false)
+    useLayoutEffect(()=>{
+        activeRef.current = active
+    })
+
+    //flatlist scroll offset, list is not scrollable during a drag
+    const [offset, setOffset] = useState({ x: 0, y: 0 })
+
+    const onTouchStart = (scroll)=>{
+        setOffset(scroll)
+
+        if (fastCalc)
+            setHeaderHeight(forwardedRef?.current?._listRef?._headerLength || 0)
+        else
+            setMeasures(new Map([...layoutsRef.current.values()].flat()))
     }
 
     let measures = layoutMeasures
@@ -39,12 +43,17 @@ export default function useMeasure({ active, forwardedRef }, { keyExtractor, get
         }
     }
 
-    //or measure each element
     //stable on purpose: a new component type would remount every cell
     const CellRendererComponent = useCallback(etc=>{
+        const onMeasure = ()=>{
+            if (activeRef.current)
+                setMeasures(new Map([...layoutsRef.current.values()].flat()))
+        }
+
         return <Item 
             {...etc}
-            setMeasures={setMeasures}
+            layoutsRef={layoutsRef}
+            onMeasure={onMeasure}
             itemKeyExtractor={keyExtractor} />
     }, [keyExtractor])
 
@@ -77,11 +86,7 @@ export default function useMeasure({ active, forwardedRef }, { keyExtractor, get
         measure,
         onTouchStart,
 
-        onScrollToTop: onScrollEnd,
-        onScrollEndDrag: onScrollEnd,
-        onMomentumScrollEnd: onScrollEnd,
-
-        ...(active && !fastCalc ? {
+        ...(!fastCalc ? {
             CellRendererComponent
         } : {})
     }

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import Animated, { useSharedValue, useAnimatedStyle, interpolate, Extrapolation, withSpring } from 'react-native-reanimated'
+import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated'
 import { GestureDetector, usePanGesture, useTapGesture, useCompetingGestures } from 'react-native-gesture-handler'
 import { scheduleOnRN } from 'react-native-worklets'
 import { width } from './button'
@@ -116,12 +116,14 @@ export default function MySwipeable({ left, right, children }) {
 
     const gesture = useCompetingGestures(pan, tap)
 
+    //strips are laid out off-screen and only slide in: buttons can mount
+    //before the worklets learn their new width, a closed row never shows them
     const leftStyle = useAnimatedStyle(() => ({
-        transform: [{ translateX: interpolate(x.value, [0, leftWidth || 1], [-(leftWidth || 1), 0], Extrapolation.CLAMP) }]
+        transform: [{ translateX: Math.min(Math.max(x.value, 0), leftWidth) }]
     }))
 
     const rightStyle = useAnimatedStyle(() => ({
-        transform: [{ translateX: interpolate(x.value, [-(rightWidth || 1), 0], [0, rightWidth || 1], Extrapolation.CLAMP) }]
+        transform: [{ translateX: Math.max(Math.min(x.value, 0), -rightWidth) }]
     }))
 
     const mainStyle = useAnimatedStyle(() => ({
@@ -130,11 +132,11 @@ export default function MySwipeable({ left, right, children }) {
 
     return (
         <Context.Provider value={actions}>
-            <Animated.View style={[sideStyle, { left: 0 }, leftStyle]}>
+            <Animated.View style={[sideStyle, { right: '100%' }, leftStyle]}>
                 {leftComponent}
             </Animated.View>
 
-            <Animated.View style={[sideStyle, { right: 0 }, rightStyle]}>
+            <Animated.View style={[sideStyle, { left: '100%' }, rightStyle]}>
                 {rightComponent}
             </Animated.View>
 

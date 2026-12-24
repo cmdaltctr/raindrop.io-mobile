@@ -5,6 +5,7 @@ import { FlatList, GestureDetector } from 'react-native-gesture-handler'
 import Animated, { useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import useScroll from './useScroll'
 import useMeasure from './useMeasure'
 import useSelected from './useSelected'
 import useHover from './useHover'
@@ -12,6 +13,7 @@ import withReorder from './withReorder'
 import useSortableGesture from './gesture'
 import Ghost from './ghost'
 import { refreshControl } from 'co/list/flat/basic'
+import { hapticLongPress } from 'modules/native'
 
 const propTypes = {
     sortEnabled:    PropTypes.bool,
@@ -30,6 +32,9 @@ function Sortable({ reorder, forwardedRef, onRefresh, refreshing, ...props }) {
     const windowX = useSharedValue(0)
     const windowY = useSharedValue(0)
 
+    //scroll
+    const { scroll, onScroll } = useScroll(props)
+
     //measuring
     const { measure, onTouchStart: onMeasureStart, ...measureProps } = useMeasure({ active, forwardedRef }, props)
 
@@ -38,6 +43,8 @@ function Sortable({ reorder, forwardedRef, onRefresh, refreshing, ...props }) {
     const hover = useHover({ selected, windowX, windowY, measure }, props)
 
     const onDragStart = useEffectEvent(id=>{
+        hapticLongPress()
+
         if (typeof props.onDragStart == 'function')
             props.onDragStart({ item: props.data.find(item=>props.keyExtractor(item) == id) })
     })
@@ -53,8 +60,8 @@ function Sortable({ reorder, forwardedRef, onRefresh, refreshing, ...props }) {
     }, [selected, hover, reorder])
 
     //events
-    const onTouchStart = (pos)=>{
-        onMeasureStart()
+    const onTouchStart = (pos, offset)=>{
+        onMeasureStart(offset)
         setActive(true)
         setOrigin(pos)
     }
@@ -79,7 +86,7 @@ function Sortable({ reorder, forwardedRef, onRefresh, refreshing, ...props }) {
 
     const insets = useSafeAreaInsets()
 
-    const pan = useSortableGesture({ sortEnabled: props.sortEnabled, onTouchStart, onTouchEnd, windowX, windowY })
+    const pan = useSortableGesture({ sortEnabled: props.sortEnabled, scroll, onTouchStart, onTouchEnd, windowX, windowY })
 
     return (
         <>
@@ -94,6 +101,7 @@ function Sortable({ reorder, forwardedRef, onRefresh, refreshing, ...props }) {
                             pointerEvents: 'none'
                         } : {})}
                         scrollEnabled={!active}
+                        onScroll={onScroll}
                         refreshControl={refreshControl({ onRefresh, refreshing })}
                         ref={forwardedRef}
                         renderItem={active ? renderItem : props.renderItem}

@@ -1,29 +1,36 @@
+import { useLayoutEffect } from 'react'
 import { View } from 'react-native'
 
-export default function SortableItem({ item, setMeasures, itemKeyExtractor, children }) {
-    const onLayout = ({ nativeEvent: { layout: { x, y, width, height } } })=>{
+export default function SortableItem({ cellKey, item, layoutsRef, onMeasure, itemKeyExtractor, style, onLayout, onFocusCapture, children }) {
+    useLayoutEffect(()=>{
+        const layouts = layoutsRef.current
+        return ()=>layouts.delete(cellKey)
+    }, [layoutsRef, cellKey])
+
+    const onCellLayout = (e)=>{
+        if (onLayout) onLayout(e)
+
+        const { x, y, width, height } = e.nativeEvent.layout
         const items = Array.isArray(item) ? item : [item]
         const columnWidth = (width / items.length)
-        
-        for(const column in items) {
-            const id = itemKeyExtractor(items[column])
 
-            setMeasures(measures=>{
-                const changed = new Map(measures)
-
-                changed.set(id, {
-                    width: columnWidth, 
-                    height,
-                    y,
-                    x: x + columnWidth * column
-                })
-                return changed
-            })
-        }
+        layoutsRef.current.set(cellKey, items.map((item, column)=>[
+            itemKeyExtractor(item),
+            {
+                width: columnWidth,
+                height,
+                y,
+                x: x + columnWidth * column
+            }
+        ]))
+        onMeasure()
     }
 
     return (
-        <View onLayout={onLayout}>
+        <View
+            style={style}
+            onLayout={onCellLayout}
+            onFocusCapture={onFocusCapture}>
             {children}
         </View>
     )

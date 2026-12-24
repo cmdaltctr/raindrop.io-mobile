@@ -6,6 +6,8 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
+import android.view.HapticFeedbackConstants
+import android.view.ViewConfiguration
 import android.webkit.MimeTypeMap
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -40,7 +42,15 @@ class NativeBridge(reactContext: ReactApplicationContext) : ReactContextBaseJava
         } catch (e: Exception) {
         }
 
+        constants["longPressTimeout"] = ViewConfiguration.getLongPressTimeout()
+
         return constants
+    }
+
+    @ReactMethod
+    fun hapticLongPress() {
+        val view = getCurrentActivity()?.window?.decorView ?: return
+        view.post { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
     }
 
     @ReactMethod
